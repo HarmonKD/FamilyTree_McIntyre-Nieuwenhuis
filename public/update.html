@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Add an Update — Our Family Tree</title>
+  <meta name="description" content="Send new or corrected family information and photos for the family tree.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='24' r='18' fill='%234f6b3a'/%3E%3Crect x='28' y='36' width='8' height='22' rx='2' fill='%236b4a2b'/%3E%3C/svg%3E">
+  <script>try { var t = localStorage.getItem("theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/update.css">
+</head>
+<body class="update-page">
+  <header class="topbar">
+    <a class="brand" href="Family%20Tree%20Program.html" title="Back to the full family tree">
+      <svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><circle cx="32" cy="24" r="18" fill="currentColor" opacity=".9"/><rect x="28" y="36" width="8" height="22" rx="2" fill="currentColor"/></svg>
+      <span class="brand-text"><strong>Our Family Tree</strong><small>McIntyre · Nieuwenhuis · Van Gerpen</small></span>
+    </a>
+    <nav class="nav"><a href="Family%20Tree%20Program.html">← Back to the tree</a></nav>
+    <button type="button" class="theme-toggle" aria-pressed="false" title="Switch to night mode" aria-label="Switch to night mode">
+      <svg class="moon" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg>
+      <svg class="sun" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg>
+    </button>
+  </header>
+
+  <main class="page form-page">
+    <div class="publish-warning" role="note" aria-labelledby="warn-title">
+      <div class="warn-icon" aria-hidden="true">!</div>
+      <div>
+        <h2 id="warn-title">Everything you send may be shared publicly</h2>
+        <p>Information and photos sent with this form may be added to this family tree website for anyone to see, so <strong>do not include anything that is legally restricted or that you do not want made public.</strong></p>
+      </div>
+    </div>
+
+    <h1 class="fam-title">Add an update</h1>
+    <p class="intro">Use this form to send new family information, such as a marriage, a new baby, a death, a correction or new photos. Every question is optional, so fill in only what has changed or is missing. Each section opens as you reach it. When you press <strong>Send</strong>, your update is written out for you to open in Gmail or copy into an email.</p>
+
+    <form id="update-form" novalidate>
+      <!-- 1. who is sending -->
+      <details class="card step-section" data-step="1" open>
+        <summary class="step-head"><span class="step">1</span><span class="step-title">About you</span><span class="step-status"></span><span class="chev" aria-hidden="true"></span></summary>
+        <fieldset class="step-body">
+          <legend class="sr-only">About you</legend>
+        <div class="grid">
+          <label class="field">Your name
+            <input name="senderName" autocomplete="name">
+          </label>
+          <label class="field">How you're related to this family
+            <input name="senderRelation" placeholder="e.g. Kyle's wife, or granddaughter of Donald & Evelyn">
+          </label>
+        </div>
+          <div class="step-nav"><button type="button" class="btn ghost step-next">Continue to 2. What are you updating? ↓</button></div>
+        </fieldset>
+      </details>
+
+      <!-- 2. what is being updated -->
+      <details class="card step-section" data-step="2">
+        <summary class="step-head"><span class="step">2</span><span class="step-title">What are you updating?</span><span class="step-status"></span><span class="chev" aria-hidden="true"></span></summary>
+        <fieldset class="step-body">
+          <legend class="sr-only">What are you updating?</legend>
+        <div class="grid">
+          <label class="field">Which family is this about?
+            <select name="family" id="family">
+              <option value="">Choose a family…</option>
+            </select>
+            <span class="help">If the person has their own family on the site, choose that one. Otherwise choose the family they grew up in.</span>
+          </label>
+          <label class="field">Person this update is about
+            <input name="personName" id="personName" list="people" placeholder="Full name: first, middle and last">
+            <datalist id="people"></datalist>
+            <span class="help">Start typing to pick someone already in the family, or enter a new name.</span>
+          </label>
+          <label class="field">How are they connected to that family?
+            <select name="personRole">
+              <option value="">Choose…</option>
+              <option>Husband / father</option>
+              <option>Wife / mother</option>
+              <option>One of their children</option>
+              <option>A grandchild</option>
+              <option>Married into the family</option>
+              <option>Someone new to the tree</option>
+              <option>Other</option>
+            </select>
+          </label>
+        </div>
+        <div class="field" role="group" aria-labelledby="kinds-label">
+          <span id="kinds-label" class="label-text">What kind of update is this? <span class="help inline">Choose all that apply.</span></span>
+          <div class="checks" id="kinds">
+            <label><input type="checkbox" name="kind" value="Marriage / new family"> Marriage / new family</label>
+            <label><input type="checkbox" name="kind" value="Birth or adoption of a child"> Birth or adoption of a child</label>
+            <label><input type="checkbox" name="kind" value="Death or burial"> Death or burial</label>
+            <label><input type="checkbox" name="kind" value="Divorce"> Divorce</label>
+            <label><input type="checkbox" name="kind" value="Moved / new place of residence"> Moved / new place of residence</label>
+            <label><input type="checkbox" name="kind" value="Job, schooling or military service"> Job, schooling or military service</label>
+            <label><input type="checkbox" name="kind" value="Correction to information on the site"> Correction to information on the site</label>
+            <label><input type="checkbox" name="kind" value="New photo(s)"> New photo(s)</label>
+            <label><input type="checkbox" name="kind" value="Other"> Other</label>
+          </div>
+        </div>
+          <div class="step-nav"><button type="button" class="btn ghost step-next">Continue to 3. The person's details ↓</button></div>
+        </fieldset>
+      </details>
+
+      <!-- 3. the person -->
+      <details class="card step-section" data-step="3">
+        <summary class="step-head"><span class="step">3</span><span class="step-title">The person's details</span><span class="step-status"></span><span class="chev" aria-hidden="true"></span></summary>
+        <fieldset class="step-body">
+          <legend class="sr-only">The person's details</legend>
+        <p class="help block">Fill in anything that is new or different for the person named above. Dates can be written any way, e.g. "24 February 2013" or "about 1890".</p>
+        <div class="grid">
+          <label class="field">Name at birth (if different)
+            <input name="p_birthName" placeholder="e.g. maiden name">
+          </label>
+          <label class="field">Sex at birth
+            <select name="p_sex"><option value="">—</option><option>Male</option><option>Female</option></select>
+          </label>
+          <label class="field">Date of birth <input name="p_birthDate"></label>
+          <label class="field">Place of birth <input name="p_birthPlace" placeholder="City, State / Country"></label>
+          <label class="field">Date of death <input name="p_deathDate"></label>
+          <label class="field">Place of death <input name="p_deathPlace"></label>
+          <label class="field">Burial place <input name="p_burial" placeholder="Cemetery, City, State"></label>
+          <label class="field">Occupation <input name="p_occupation"></label>
+          <label class="field">Military service <input name="p_military" placeholder="Branch, role, years"></label>
+          <label class="field wide">Places lived <input name="p_places" placeholder="e.g. Lompoc, California; Mountain Home, Idaho"></label>
+          <label class="field">Father's full name <input name="p_father"></label>
+          <label class="field">Mother's full maiden name <input name="p_mother"></label>
+        </div>
+          <div class="step-nav"><button type="button" class="btn ghost step-next">Continue to 4. Marriage &amp; spouse ↓</button></div>
+        </fieldset>
+      </details>
+
+      <!-- 4. marriage -->
+      <details class="card step-section" data-step="4">
+        <summary class="step-head"><span class="step">4</span><span class="step-title">Marriage &amp; spouse</span><small>skip if this update isn't about a marriage</small><span class="step-status"></span><span class="chev" aria-hidden="true"></span></summary>
+        <fieldset class="step-body">
+          <legend class="sr-only">Marriage &amp; spouse</legend>
+        <div class="grid">
+          <label class="field">Spouse's full name at birth <input name="s_name" placeholder="First, middle, maiden/last name"></label>
+          <label class="field">Spouse's married name <input name="s_marriedName"></label>
+          <label class="field">Spouse's sex at birth
+            <select name="s_sex"><option value="">—</option><option>Male</option><option>Female</option></select>
+          </label>
+          <label class="field">Spouse's date of birth <input name="s_birthDate"></label>
+          <label class="field">Spouse's place of birth <input name="s_birthPlace"></label>
+          <label class="field">Spouse's occupation <input name="s_occupation"></label>
+          <label class="field">Spouse's father's full name <input name="s_father"></label>
+          <label class="field">Spouse's mother's full maiden name <input name="s_mother"></label>
+          <label class="field">Date of marriage <input name="m_date"></label>
+          <label class="field">Place of marriage <input name="m_place" placeholder="City, State / Country"></label>
+          <label class="field">Marriage status
+            <select name="m_status"><option value="">—</option><option>Married</option><option>Divorced</option><option>Widowed</option></select>
+          </label>
+          <label class="field">Date of divorce or spouse's death (if any) <input name="m_endDate"></label>
+          <label class="field wide">Earlier marriages for either of them
+            <input name="m_earlier" placeholder='e.g. "None", or the name and date of the earlier marriage'>
+          </label>
+        </div>
+          <div class="step-nav"><button type="button" class="btn ghost step-next">Continue to 5. Children ↓</button></div>
+        </fieldset>
+      </details>
+
+      <!-- 5. children -->
+      <details class="card step-section" data-step="5">
+        <summary class="step-head"><span class="step">5</span><span class="step-title">Children</span><small>new or missing children of this person or couple</small><span class="step-status"></span><span class="chev" aria-hidden="true"></span></summary>
+        <fieldset class="step-body">
+          <legend class="sr-only">Children</legend>
+        <div id="children"></div>
+        <button type="button" class="btn ghost" id="add-child">+ Add a child</button>
+          <div class="step-nav"><button type="button" class="btn ghost step-next">Continue to 6. Photos ↓</button></div>
+        </fieldset>
+      </details>
+
+      <!-- 6. photos -->
+      <details class="card step-section" data-step="6">
+        <summary class="step-head"><span class="step">6</span><span class="step-title">Photos</span><span class="step-status"></span><span class="chev" aria-hidden="true"></span></summary>
+        <fieldset class="step-body">
+          <legend class="sr-only">Photos</legend>
+        <p class="help block">Choose any photos you'd like added. <strong>Photos can't be attached to the email automatically.</strong> After your email opens, attach the photos listed in it before you press send.</p>
+        <label class="btn ghost file-btn">
+          <input type="file" id="photo-input" accept="image/*" multiple>
+          + Choose photos
+        </label>
+        <div id="photos" class="photo-list"></div>
+          <div class="step-nav"><button type="button" class="btn ghost step-next">Continue to 7. Anything else? ↓</button></div>
+        </fieldset>
+      </details>
+
+      <!-- 7. notes -->
+      <details class="card step-section" data-step="7">
+        <summary class="step-head"><span class="step">7</span><span class="step-title">Anything else?</span><span class="step-status"></span><span class="chev" aria-hidden="true"></span></summary>
+        <fieldset class="step-body">
+          <legend class="sr-only">Anything else?</legend>
+        <label class="field wide">Corrections, stories or where this information came from
+          <textarea name="notes" rows="5" placeholder="e.g. The birth year for Grace is 1876, not 1875 (from her birth certificate)."></textarea>
+        </label>
+          <div class="step-nav"><button type="button" class="btn ghost step-next">Continue to 8. Public Sharing Acknowledgement ↓</button></div>
+        </fieldset>
+      </details>
+
+      <!-- 8. acknowledgement -->
+      <details class="card step-section consent" data-step="8">
+        <summary class="step-head"><span class="step">8</span><span class="step-title">Public Sharing Acknowledgement</span><span class="step-status"></span><span class="chev" aria-hidden="true"></span></summary>
+        <fieldset class="step-body">
+          <legend class="sr-only">Public Sharing Acknowledgement</legend>
+        <label class="check-line"><input type="checkbox" name="acknowledge" id="acknowledge">
+          <span><strong>Nothing I am sharing is legally restricted</strong>, and I understand that <strong>everything I send (including photos) may be made publicly accessible in the future.</strong></span>
+        </label>
+        <p class="error" id="ack-error" hidden>Please tick this box before sending.</p>
+        </fieldset>
+      </details>
+
+      <p class="error summary" id="form-error" hidden></p>
+      <div class="send-row">
+        <button type="submit" class="btn primary">Send</button>
+        <span class="help">Writes out your update, ready to open in Gmail or copy into an email. Only the acknowledgement in section 8 is required.</span>
+      </div>
+    </form>
+
+    <!-- after Send -->
+    <section id="done" class="card done" hidden tabindex="-1" aria-labelledby="done-title">
+      <h2 id="done-title">Your update is ready to send</h2>
+      <p class="help block">Send it to <strong id="done-to"></strong> with the subject <strong id="done-subject"></strong>:</p>
+      <div class="done-actions">
+        <a class="btn primary" id="open-gmail" target="_blank" rel="noopener">Open in Gmail</a>
+        <button type="button" class="btn primary" id="copy-msg">Copy message</button>
+      </div>
+      <p class="help" id="copy-status" role="status"></p>
+      <ol class="steps">
+        <li><strong>Open in Gmail</strong> starts a new email with everything filled in. Or <strong>Copy message</strong> and paste it into a new email to the address above.</li>
+        <li id="done-attach" hidden>Attach your photo(s) to the email: <span id="done-files"></span></li>
+        <li>Press <strong>Send</strong> in your email.</li>
+      </ol>
+      <label class="field wide">Your message
+        <textarea id="message" rows="16" readonly></textarea>
+      </label>
+      <div class="send-row">
+        <button type="button" class="btn ghost" id="edit-again">← Go back and edit</button>
+        <button type="button" class="btn ghost" id="start-over">Start a new update</button>
+      </div>
+    </section>
+  </main>
+
+  <template id="child-row">
+    <div class="child-row">
+      <div class="child-head"><strong class="child-num"></strong><button type="button" class="link remove">Remove</button></div>
+      <div class="grid">
+        <label class="field">Full name <input data-k="name" placeholder="First, middle and last"></label>
+        <label class="field">Sex at birth
+          <select data-k="sex"><option value="">—</option><option>Male</option><option>Female</option></select>
+        </label>
+        <label class="field">Date of birth <input data-k="birthDate"></label>
+        <label class="field">Place of birth <input data-k="birthPlace"></label>
+        <label class="field wide">Other details <input data-k="notes" placeholder="e.g. married to …, died …"></label>
+      </div>
+    </div>
+  </template>
+
+  <script src="data/family.js"></script>
+  <script src="js/update.js"></script>
+  <script src="js/theme.js"></script>
+</body>
+</html>

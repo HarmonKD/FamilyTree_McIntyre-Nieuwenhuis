@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Our Family Tree</title>
+  <meta name="description" content="Interactive family tree of the McIntyre, Nieuwenhuis and Van Gerpen families.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='24' r='18' fill='%234f6b3a'/%3E%3Crect x='28' y='36' width='8' height='22' rx='2' fill='%236b4a2b'/%3E%3C/svg%3E">
+  <script>try { var t = localStorage.getItem("theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/" title="Back to the full family tree">
+      <svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><circle cx="32" cy="24" r="18" fill="currentColor" opacity=".9"/><rect x="28" y="36" width="8" height="22" rx="2" fill="currentColor"/></svg>
+      <span class="brand-text"><strong>Our Family Tree</strong><small>McIntyre · Nieuwenhuis · Van Gerpen</small></span>
+    </a>
+    <nav class="nav">
+      <a href="#/" data-nav="tree">Tree</a>
+      <a href="#/families" data-nav="families">Families</a>
+      <a href="#/stories" data-nav="stories">Stories</a>
+    </nav>
+    <div class="search">
+      <input id="search" type="search" placeholder="Search names…" autocomplete="off" aria-label="Search for a person or family">
+      <ul id="search-results" class="search-results" role="listbox" hidden></ul>
+    </div>
+    <button type="button" class="theme-toggle" aria-pressed="false" title="Switch to night mode" aria-label="Switch to night mode">
+      <svg class="moon" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg>
+      <svg class="sun" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg>
+    </button>
+    <a class="add-update" id="add-update" href="update.html" target="_blank" rel="noopener" title="Send new family information or photos (opens in a new tab)">
+      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>Add Update
+    </a>
+  </header>
+
+  <main id="app" aria-live="polite">
+    <div class="loading">Loading the family tree…</div>
+  </main>
+
+  <div id="lightbox" class="lightbox" hidden>
+    <div class="lb-stage"><img id="lb-img" alt=""></div>
+    <div class="lb-bar">
+      <span id="lb-caption" class="lb-caption"></span>
+      <span class="lb-tools">
+        <button type="button" data-lb="rotl" title="Rotate left">⟲</button>
+        <button type="button" data-lb="rotr" title="Rotate right">⟳</button>
+        <button type="button" data-lb="zoom" title="Zoom (or click the image)">⤢</button>
+        <a id="lb-open" target="_blank" rel="noopener" title="Open full size in a new tab">↗</a>
+        <button type="button" data-lb="close" title="Close (Esc)">✕</button>
+      </span>
+    </div>
+    <button type="button" class="lb-nav lb-prev" data-lb="prev" title="Previous (←)">‹</button>
+    <button type="button" class="lb-nav lb-next" data-lb="next" title="Next (→)">›</button>
+  </div>
+
+  <script>
+    // If Family Tree Program.html was opened from inside the .zip (or its other files are missing), the site
+    // can't load. Say how to fix it, using only inline styles because the stylesheet is missing too.
+    setTimeout(function () {
+      if (window.FAMILY_DATA && window.FamilyTree) return;
+      var m = document.getElementById("app");
+      if (!m || !/Loading/.test(m.textContent)) return;
+      document.body.style.cssText = "margin:0;background:#f6f0e3";
+      document.body.innerHTML = '<div style="max-width:620px;margin:60px auto;padding:24px 28px;font:17px/1.55 Georgia,serif;' +
+        'color:#2f2a22;background:#fffdf8;border:2px solid #f0b48a;border-radius:12px">' +
+        '<h1 style="margin:0 0 10px;font-size:24px;color:#9a3412">The family tree needs to be unzipped first</h1>' +
+        '<p>It looks like this page was opened from inside the .zip file, so the rest of the website is missing.</p>' +
+        '<ol><li>Close this window.</li>' +
+        '<li><b>Windows:</b> right-click the .zip file, choose <b>Extract All…</b>, then <b>Extract</b>.<br>' +
+        '<b>Mac:</b> double-click the .zip file.</li>' +
+        '<li>Open the new folder that appears and double-click <b>Family Tree Program.html</b>.</li></ol></div>';
+    }, 2500);
+  </script>
+  <script src="data/family.js"></script>
+  <script src="js/tree.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/theme.js"></script>
+</body>
+</html>
