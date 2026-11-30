@@ -95,6 +95,7 @@
             <label><input type="checkbox" name="kind" value="Job, schooling or military service"> Job, schooling or military service</label>
             <label><input type="checkbox" name="kind" value="Correction to information on the site"> Correction to information on the site</label>
             <label><input type="checkbox" name="kind" value="New photo(s)"> New photo(s)</label>
+            <label><input type="checkbox" name="kind" value="Tag people in a photo"> Tag people in a photo on the site</label>
             <label><input type="checkbox" name="kind" value="Other"> Other</label>
           </div>
         </div>
@@ -173,7 +174,7 @@
 
       <!-- 6. photos -->
       <details class="card step-section" data-step="6">
-        <summary class="step-head"><span class="step">6</span><span class="step-title">Photos</span><span class="step-status"></span><span class="chev" aria-hidden="true"></span></summary>
+        <summary class="step-head"><span class="step">6</span><span class="step-title">Photos</span><small>new photos, or tag people in photos already on the site</small><span class="step-status"></span><span class="chev" aria-hidden="true"></span></summary>
         <fieldset class="step-body">
           <legend class="sr-only">Photos</legend>
         <p class="help block">Choose any photos you'd like added. <strong>Photos can't be attached to the email automatically.</strong> After your email opens, attach the photos listed in it before you press send.</p>
@@ -182,6 +183,14 @@
           + Choose photos
         </label>
         <div id="photos" class="photo-list"></div>
+
+        <h3 class="sub-head" id="tag-photos">Tag people in photos already on the site</h3>
+        <p class="help block">Every photo on the site has a small number under it, like <span class="photo-no-sample">Photo 34</span>.
+          To say who is in a photo, enter that number and the full names of the people to tag
+          (for example: Photo <strong>34</strong>, People <strong>Kyle Dalaine Harmon, Mason Lee Harmon</strong>).
+          A tagged photo is shown on the family pages of everyone in it. To remove a wrong tag, say so in "Anything else?".</p>
+        <div id="tags"></div>
+        <button type="button" class="btn ghost" id="add-tag">+ Tag people in another photo</button>
           <div class="step-nav"><button type="button" class="btn ghost step-next">Continue to 7. Anything else? ↓</button></div>
         </fieldset>
       </details>
@@ -240,6 +249,16 @@
       </div>
     </section>
   </main>
+
+  <template id="tag-row">
+    <div class="child-row tag-row">
+      <div class="grid">
+        <label class="field">Photo number <input data-k="no" inputmode="numeric" placeholder="e.g. 34"></label>
+        <label class="field wide">People in it to tag <input data-k="people" placeholder="Full names, separated by commas"></label>
+      </div>
+      <button type="button" class="link remove">Remove</button>
+    </div>
+  </template>
 
   <template id="child-row">
     <div class="child-row">
