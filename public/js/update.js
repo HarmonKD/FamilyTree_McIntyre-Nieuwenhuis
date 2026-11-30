@@ -19,7 +19,7 @@
   const steps = [...form.querySelectorAll("details.step-section")];
 
   let FAMILIES = {};
-  let photos = []; // {file, url, caption}
+  let photos = []; // {file, url, caption, people}
 
   const esc = (s) =>
     String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -92,9 +92,35 @@
   document.getElementById("add-child").addEventListener("click", () => addChild().querySelector("input").focus());
   addChild();
 
+  // ------------------------------------------------------------ tags for photos already on the site
+  const tagsBox = document.getElementById("tags");
+  const tagTpl = document.getElementById("tag-row");
+  function addTagRow() {
+    const row = tagTpl.content.firstElementChild.cloneNode(true);
+    row.querySelector(".remove").addEventListener("click", () => {
+      row.remove();
+      if (!tagsBox.children.length) addTagRow();
+      updateStatuses();
+    });
+    tagsBox.appendChild(row);
+    return row;
+  }
+  document.getElementById("add-tag").addEventListener("click", () => addTagRow().querySelector("input").focus());
+  addTagRow();
+  const tagRequests = () =>
+    [...tagsBox.children]
+      .map((row) => ({ no: row.querySelector('[data-k="no"]').value.replace(/[^0-9]/g, ""), people: row.querySelector('[data-k="people"]').value.trim() }))
+      .filter((t) => t.no || t.people);
+  // "update.html#tag-photos" (from a family's Photos section) opens straight at the tagging part
+  if (location.hash === "#tag-photos") {
+    const sec = document.getElementById("tag-photos").closest("details");
+    steps.forEach((d) => (d.open = d === sec));
+    setTimeout(() => document.getElementById("tag-photos").scrollIntoView({ block: "start" }), 50);
+  }
+
   // ------------------------------------------------------------ photos
   photoInput.addEventListener("change", () => {
-    [...photoInput.files].forEach((file) => photos.push({ file, url: URL.createObjectURL(file), caption: "" }));
+    [...photoInput.files].forEach((file) => photos.push({ file, url: URL.createObjectURL(file), caption: "", people: "" }));
     photoInput.value = "";
     renderPhotos();
     updateStatuses();
@@ -109,12 +135,16 @@
             <label class="field">Who is in it, where and when?
               <input data-i="${i}" value="${esc(p.caption)}" placeholder="e.g. Kyle, Mason and Kristal in Poznań, Poland, 2026">
             </label>
+            <label class="field">Tag the people in it <span class="help inline">(full names, separated by commas; the photo will also show on each person's family pages)</span>
+              <input data-tags="${i}" value="${esc(p.people)}" placeholder="e.g. Kyle Dalaine Harmon, Kristal Harmon, Mason Lee Harmon">
+            </label>
             <button type="button" class="link remove" data-rm="${i}">Remove</button>
           </div>
         </div>`
       )
       .join("");
     photoBox.querySelectorAll("input[data-i]").forEach((inp) => inp.addEventListener("input", () => (photos[+inp.dataset.i].caption = inp.value)));
+    photoBox.querySelectorAll("input[data-tags]").forEach((inp) => inp.addEventListener("input", () => (photos[+inp.dataset.tags].people = inp.value)));
     photoBox.querySelectorAll("[data-rm]").forEach((b) =>
       b.addEventListener("click", () => {
         URL.revokeObjectURL(photos[+b.dataset.rm].url);
@@ -156,6 +186,7 @@
       `Update the family tree project (the "Family Tree" folder) with the information below, following "Recording updates" in family-tree-app/README.md:`,
       `- Add the new or corrected facts to the family's sheet (.txt) in "Moms binder". For a new marriage, start a new family folder and sheet, and add the marriage to the person's line on their parents' sheet.`,
       `- Add a dated entry to the UPDATES section of every sheet that changes, naming what changed (not the new details).`,
+      tagRequests().length ? `- For each photo number under TAG PEOPLE IN PHOTOS, find the photo in family-tree-app/photo_numbers.json and add the names to its "People:" line in the family's sheet (or to "tagged" in photo_crops.py for a photo cut from a page).` : "",
       photos.length ? `- The photos listed below came as attachments to this email and are saved in "Family Tree/Added". Add each one to the right family with the caption given.` : "",
       `- Use only what is written here; don't guess. Rebuild the site, then list anything missing, unclear or different from what is already recorded.`,
     ].filter(Boolean).join("\n");
@@ -218,7 +249,16 @@
     if (photos.length) {
       parts.push(
         "PHOTOS (attached to this email)\n" +
-          photos.map((p, i) => `- Photo ${i + 1}: ${p.file.name}${p.caption.trim() ? " — " + p.caption.trim() : " — (no caption given)"}`).join("\n") +
+          photos.map((p, i) => `- Photo ${i + 1}: ${p.file.name}${p.caption.trim() ? " — " + p.caption.trim() : " — (no caption given)"}` +
+            (p.people.trim() ? `\n  People: ${p.people.trim()}` : "")).join("\n") +
+          "\n"
+      );
+    }
+    const tags = tagRequests();
+    if (tags.length) {
+      parts.push(
+        "TAG PEOPLE IN PHOTOS ALREADY ON THE SITE\n" +
+          tags.map((t) => `- Photo ${t.no || "(number not given)"}: tag ${t.people || "(no names given)"}`).join("\n") +
           "\n"
       );
     }
@@ -287,6 +327,8 @@
     photos.forEach((p) => URL.revokeObjectURL(p.url));
     photos = [];
     renderPhotos();
+    tagsBox.innerHTML = "";
+    addTagRow();
     fillPeople();
     form.classList.remove("tried");
     formError.hidden = true;

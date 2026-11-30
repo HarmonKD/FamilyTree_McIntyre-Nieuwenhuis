@@ -150,6 +150,7 @@
       app.appendChild(host);
       const ctl = window.FamilyTree.TreeView(host, DATA, {
         rootOrder: DATA.roots,
+        compact: 2,            // small branches hang as outlines, see tree.js
         topId: null,
         onFamily: (id) => (location.hash = famUrl(id)),
         onChild: (fid, i) => (location.hash = famUrl(fid, i)),
@@ -175,7 +176,7 @@
     box.innerHTML = `
       <button class="close" type="button" title="Hide">✕</button>
       <strong>How to use:</strong> scroll or pinch to zoom, drag to move around.
-      Click a family's name to open its page; click a child's name to see their parents' family.
+      Click a family to open its page. Every child has a box under their parents; click one to see them on their parents' page.
       Names get smaller with each generation — zoom in to read them.
       <div class="legend">
         <span><i class="sw" style="background:${C["Ancestors"]}"></i>Early ancestors</span>
@@ -221,6 +222,22 @@
   // where a photo came from: cut out of a page, or shared from a related family's page
   const photoNote = (im) => (im.source ? `Cut from ${im.source}` : im.from ? `From the ${im.from} family` : "");
 
+  // people tagged in a photo: each links to their own family, or to their line on their parents' page
+  const tagUrl = (t) => (t.family ? famUrl(t.family) : famUrl(t.parent, t.child));
+  const TAGS_SHOWN = 8;
+  function tagsHtml(im) {
+    const tags = im.tags || [];
+    if (!tags.length) return "";
+    const link = (t) => `<a href="${tagUrl(t)}">${esc(t.name)}</a>`;
+    const more = tags.length > TAGS_SHOWN + 1
+      ? ` <details class="tag-more"><summary>and ${tags.length - TAGS_SHOWN} more</summary>${tags.slice(TAGS_SHOWN).map(link).join(", ")}</details>`
+      : "";
+    const shown = more ? tags.slice(0, TAGS_SHOWN) : tags;
+    return `<span class="photo-tags">In this photo: ${shown.map(link).join(", ")}${more}</span>`;
+  }
+  // photos on this page that a child (row i of the children table) is tagged in
+  const childPhotos = (f, i) => f.photos.filter((im) => (im.tags || []).some((t) => t.parent === f.id && t.child === i));
+
   // one story (or Word-document item) as a collapsible card: the title and source show
   // while closed; opening it shows the whole text and its pictures
   function storyCard(s, group, extra) {
@@ -245,7 +262,7 @@
       .map(
         (im, i) => `<figure data-group="${group}" data-i="${i + (offset || 0)}">
           <img loading="lazy" src="${esc(im.thumb)}" alt="${esc(im.caption)}">
-          <figcaption>${esc(im.caption)}${im.subcaption ? `<span class="subcap">${esc(im.subcaption)}</span>` : ""}${photoNote(im) ? `<small class="photo-note">${esc(photoNote(im))}</small>` : ""}</figcaption></figure>`
+          <figcaption>${im.no ? `<span class="photo-no" title="Use this number to ask for someone to be tagged in this photo">Photo ${im.no}</span>` : ""}${esc(im.caption)}${im.subcaption ? `<span class="subcap">${esc(im.subcaption)}</span>` : ""}${tagsHtml(im)}${photoNote(im) ? `<small class="photo-note">${esc(photoNote(im))}</small>` : ""}</figcaption></figure>`
       )
       .join("")}</div>`;
   }
@@ -316,11 +333,16 @@
           ? fams.map((x) => `<a class="go" href="${famUrl(x.id)}">${esc(x.title)} →</a>`).join("<br>")
           : "";
         const sex = c.sex === "M" ? "Son" : c.sex === "F" ? "Daughter" : "";
+        const pics = childPhotos(f, i);
+        groups["kid" + i] = pics;
+        const picsHtml = pics.length
+          ? `<div class="kid-photos">${pics.map((im, k) => `<img loading="lazy" data-group="kid${i}" data-i="${k}" src="${esc(im.thumb)}" alt="${esc(im.caption)}" title="${im.no ? `Photo ${im.no}: ` : ""}${esc(im.caption)} — click to enlarge">`).join("")}<span class="hint">in ${pics.length} photo${pics.length === 1 ? "" : "s"}</span></div>`
+          : "";
         return `<tr id="child-${i}" class="${String(i) === childParam ? "target" : ""}">
           <td class="num">${c.n}</td>
           <td class="name">${esc(c.full || c.name)}</td>
           <td class="sex hide-sm">${esc(sex)}</td>
-          <td>${esc(c.details) || '<span class="empty-note">—</span>'}${go ? `<div style="margin-top:4px">${go}</div>` : ""}</td>
+          <td>${esc(c.details) || '<span class="empty-note">—</span>'}${go ? `<div style="margin-top:4px">${go}</div>` : ""}${picsHtml}</td>
         </tr>`;
       })
       .join("");
@@ -442,7 +464,8 @@
           `<table class="children"><thead><tr><th>#</th><th>Name</th><th class="hide-sm">&nbsp;</th><th>Born · married · details</th></tr></thead>
           <tbody>${childRows}</tbody></table>`) : ""}
 
-        ${f.photos.length ? block("photos", "Photos", "click to enlarge", f.photos.length, photosHtml(f.photos)) : ""}
+        ${f.photos.length ? block("photos", "Photos", "click to enlarge", f.photos.length, photosHtml(f.photos) +
+          `<p class="hint photo-tag-hint">Know someone in a photo who isn't tagged? <a href="${updateUrl(id)}#tag-photos" target="_blank" rel="noopener">Send an update</a> with the photo's number, e.g. “Tag Kyle Harmon in Photo ${f.photos[0].no || 1}”.</p>`) : ""}
 
         ${documents.length ? block("documents", "Documents", "certificates, affidavits, articles — click a page to enlarge", documents.length, docsHtml) : ""}
 
@@ -512,7 +535,10 @@
 
     // wiring
     app.querySelectorAll("[data-group]").forEach((elm) =>
-      elm.addEventListener("click", () => Lightbox.open(groups[elm.dataset.group], +elm.dataset.i))
+      elm.addEventListener("click", (ev) => {
+        if (ev.target.closest(".photo-tags")) return;      // a tagged name: follow the link instead
+        Lightbox.open(groups[elm.dataset.group], +elm.dataset.i);
+      })
     );
     app.querySelectorAll("[data-scroll]").forEach((a) =>
       a.addEventListener("click", (ev) => {
@@ -638,7 +664,8 @@
     if (currentRoute === "tree" && mainTree && r.child == null) {
       mainTree.ctl.focus(r.fid, { readable: true });
     } else if (currentRoute === "tree" && mainTree && r.child != null) {
-      mainTree.ctl.focus(r.parentFid, { readable: true });
+      mainTree.ctl.focus(window.FamilyTree.personId(r.parentFid, r.child), { readable: true }) ||
+        mainTree.ctl.focus(r.parentFid, { readable: true });
     } else {
       location.hash = famUrl(r.child != null ? r.parentFid : r.fid, r.child);
     }
@@ -676,19 +703,21 @@
     let list = [];
     let i = 0;
     const rots = store.get("rotations-v2", {});
+    const rotKey = (im) => im.src.split("?")[0];     // the turn you chose stays when a picture gets a new version
     function show() {
       const im = list[i];
       if (!im) return;
       stage.classList.remove("zoomed");
       img.src = im.src;
       img.alt = im.caption;
-      cap.textContent = `${im.caption}${im.subcaption ? ` — ${im.subcaption}` : ""}${photoNote(im) ? ` — ${photoNote(im).replace(/^./, (c) => c.toLowerCase())}` : ""}${list.length > 1 ? `  (${i + 1} of ${list.length})` : ""}`;
+      const tags = (im.tags || []).map((t) => t.name);
+      cap.textContent = `${im.no ? `Photo ${im.no} · ` : ""}${im.caption}${im.subcaption ? ` — ${im.subcaption}` : ""}${tags.length ? ` — in this photo: ${tags.join(", ")}` : ""}${photoNote(im) ? ` — ${photoNote(im).replace(/^./, (c) => c.toLowerCase())}` : ""}${list.length > 1 ? `  (${i + 1} of ${list.length})` : ""}`;
       open.href = im.src;
       applyRot();
       box.querySelectorAll(".lb-nav").forEach((b) => (b.hidden = list.length < 2));
     }
     function applyRot() {
-      const r = rots[list[i].src] || 0;
+      const r = rots[rotKey(list[i])] || 0;
       const sideways = r % 180 !== 0;
       img.style.transform = r ? `rotate(${r}deg)` : "";
       // keep a sideways page inside the screen
@@ -696,7 +725,7 @@
       img.style.maxWidth = sideways ? "calc(100vh - 110px)" : "";
     }
     function rotate(d) {
-      const k = list[i].src;
+      const k = rotKey(list[i]);
       rots[k] = (((rots[k] || 0) + d) % 360 + 360) % 360;
       store.set("rotations-v2", rots);
       applyRot();

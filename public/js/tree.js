@@ -1,8 +1,10 @@
 /* Family tree layout + SVG renderer with pan / zoom.
  *
- * Each node is a FAMILY (a couple, or a single parent).  Children who never
- * started a family of their own are listed inside their parents' card.
- * Children who did start a family become their own node one level down.
+ * Each node is a FAMILY (a couple, or a single parent) or a PERSON: a child
+ * who never started a family of their own gets a small box of their own one
+ * level below their parents, in the order of the family sheet, next to their
+ * brothers' and sisters' family boxes.  So every child is a box and you can
+ * count the children under each family.
  * Two lineages can meet in one family (e.g. Walter McIntyre + Florence
  * Nieuwenhuis): the husband's side is used for layout and the second line is
  * drawn dashed.
@@ -43,6 +45,10 @@
     return "";
   }
 
+  // id of the box for child `i` of family `fid` (family ids never contain "--")
+  const personId = (fid, i) => `${fid}--c${i}`;
+  const hasOwnFamily = (byId, c) => !!(c.familyIds && c.familyIds.some((x) => byId[x]));
+
   /**
    * Build the layout.
    * opts.rootId : when given, only this family and its descendants are drawn
@@ -76,11 +82,22 @@
     });
     const treeKids = {};
     ids.forEach((id) => (treeKids[id] = []));
+    // children without a family of their own become person boxes
+    const persons = {};
     // keep the order the children are listed on the parents' sheet
     ids.forEach((id) => {
-      (data.childFamilies[id] || []).forEach((c) => {
-        if (ids.has(c.id) && primary[c.id] === id && !treeKids[id].includes(c.id)) treeKids[id].push(c.id);
+      const add = (k) => !treeKids[id].includes(k) && treeKids[id].push(k);
+      byId[id].children.forEach((c, i) => {
+        if (!hasOwnFamily(byId, c)) {
+          const pid = personId(id, i);
+          persons[pid] = { fid: id, i, c };
+          treeKids[pid] = [];
+          add(pid);
+        } else {
+          c.familyIds.forEach((x) => ids.has(x) && primary[x] === id && add(x));
+        }
       });
+      (data.childFamilies[id] || []).forEach((c) => ids.has(c.id) && primary[c.id] === id && add(c.id));
     });
 
     // generations: longest path from the top, then roots pulled down to sit
@@ -100,7 +117,9 @@
     }
     const minGen = Math.min(...[...ids].map((id) => gen[id]));
     ids.forEach((id) => (gen[id] -= minGen));
-    const maxGen = Math.max(...[...ids].map((id) => gen[id]));
+    Object.entries(persons).forEach(([pid, p]) => (gen[pid] = gen[p.fid] + 1));
+    const all = [...ids, ...Object.keys(persons)];
+    const maxGen = Math.max(...all.map((id) => gen[id]));
 
     const base = opts.baseFont || 120;
     const ratio = opts.ratio || 0.72;
@@ -117,29 +136,31 @@
       if (f.married) subParts.push(`m. ${f.married}`);
       const spans = [f.husband, f.wife].map(lifespan).filter(Boolean);
       if (spans.length) subParts.push(spans.join(" & "));
-      const sub = subParts.join("  ·  ");
-      const kids = f.children
-        .map((c, i) => ({ c, i }))
-        .filter(({ c }) => !(c.familyIds && c.familyIds.some((x) => ids.has(x) || byId[x])));
-      const pad = fs * 0.55;
-      const subFs = fs * 0.42;
-      const kidFs = fs * 0.5;
-      const kidLabel = (c) => c.full + (c.born ? `  (${c.born}${c.died ? "–" + c.died : ""})` : "");
-      let w = textWidth(title, fs, 700);
-      if (sub) w = Math.max(w, textWidth(sub, subFs, 400, SANS));
-      kids.forEach(({ c }) => (w = Math.max(w, textWidth(kidLabel(c), kidFs, 400))));
-      w += pad * 2;
-      let h = pad + fs * 1.05;
-      if (sub) h += subFs * 1.5;
-      const kidsTop = h + (kids.length ? pad * 0.6 : 0);
-      if (kids.length) h = kidsTop + kids.length * kidFs * 1.32 + pad * 0.2;
-      h += pad * 0.8;
-      nodes[id] = { id, f, g, fs, pad, subFs, kidFs, w, h, title, sub, kids, kidsTop, kidLabel, x: 0, y: 0 };
+      nodes[id] = card({ id, f, g, fs, title, sub: subParts.join("  ·  ") });
     });
+    // a person box: the child's name, years and any spouse, a little smaller than a family's
+    Object.entries(persons).forEach(([pid, p]) => {
+      const g = gen[pid];
+      const c = p.c;
+      const years = c.born ? (c.died ? `${c.born}–${c.died}` : `b. ${c.born}`) : c.died ? `d. ${c.died}` : "";
+      const sub = [years, c.spouse ? `m. ${c.spouse}` : ""].filter(Boolean).join("  ·  ");
+      nodes[pid] = card({ id: pid, f: byId[p.fid], g, fs: fontFor(g) * (opts.personScale || 0.82), title: c.full || c.name, sub,
+        person: { fid: p.fid, i: p.i, c } });
+    });
+    function card(n) {
+      n.pad = n.fs * 0.55;
+      n.subFs = n.fs * 0.42;
+      n.w = textWidth(n.title, n.fs, 700);
+      if (n.sub) n.w = Math.max(n.w, textWidth(n.sub, n.subFs, 400, SANS));
+      n.w += n.pad * 2;
+      n.h = n.pad + n.fs * 1.05 + (n.sub ? n.subFs * 1.5 : 0) + n.pad * 0.8;
+      n.x = n.y = 0;
+      return n;
+    }
 
     // ---- vertical positions per generation
     const levelH = [];
-    ids.forEach((id) => {
+    all.forEach((id) => {
       const n = nodes[id];
       levelH[n.g] = Math.max(levelH[n.g] || 0, n.h);
     });
@@ -149,24 +170,51 @@
       levelY[g] = y;
       y += (levelH[g] || 0) + fontFor(g) * 2.6;
     }
-    ids.forEach((id) => (nodes[id].y = levelY[nodes[id].g]));
+    all.forEach((id) => (nodes[id].y = levelY[nodes[id].g]));
 
     // ---- horizontal: tidy tree, children centred under parents.
-    // Runs of sibling families that have no families below them are stacked
-    // in a column (like a compact org chart) so the tree stays narrow.
-    const MAXCOL = opts.maxColumn || 4;
+    // Runs of sibling boxes that have nobody below them are stacked in a column
+    // (like a compact org chart) so the tree stays narrow. With opts.compact (the
+    // big tree), a family whose descendants go at most opts.compact levels down
+    // is a "block": the family with everyone below it hanging under it as an
+    // indented outline, and blocks are stacked in those columns too.
+    const MAXCOL = opts.maxColumn || (opts.compact ? 12 : 4);
     const gapFor = (n) => Math.max(n.fs * 0.9, 10);
+    const isLeaf = (k) => !treeKids[k].length;
+    const depth = (k) => (isLeaf(k) ? 0 : 1 + Math.max(...treeKids[k].map(depth)));
+    const isBlock = (k) => !!opts.compact && !isLeaf(k) && depth(k) <= +opts.compact;
+    const stackable = (k) => opts.columns !== false && (isLeaf(k) || isBlock(k));
+    const kidIndent = (k) => Math.max(...treeKids[k].map((c) => nodes[c].fs)) * 1.1;
+    const boxW = (k) => (isLeaf(k) ? nodes[k].w : Math.max(nodes[k].w, kidIndent(k) + Math.max(...treeKids[k].map(boxW))));
+    const weight = (k) => 1 + treeKids[k].reduce((s, c) => s + weight(c), 0) * 0.7;   // share of a column
     function unitsFor(id) {
       const kids = treeKids[id];
       const units = [];
+      // when none of the children has anyone below them, they hang in one column
+      // under their parents, so a family of person boxes stays narrow
+      if (kids.length > 1 && opts.columns !== false && kids.every(isLeaf)) {
+        return [{ ids: kids, col: true }];
+      }
       let run = [];
       const flush = () => {
-        if (run.length === 1) units.push({ ids: run, col: false });
-        else for (let i = 0; i < run.length; i += MAXCOL) units.push({ ids: run.slice(i, i + MAXCOL), col: true });
+        if (run.length === 1 && !isBlock(run[0])) units.push({ ids: run, col: false });
+        else {
+          let col = [], load = 0;
+          run.forEach((k) => {
+            if (col.length && load + weight(k) > MAXCOL + 0.5) {
+              units.push({ ids: col, col: true });
+              col = [];
+              load = 0;
+            }
+            col.push(k);
+            load += weight(k);
+          });
+          if (col.length) units.push({ ids: col, col: true });
+        }
         run = [];
       };
       kids.forEach((k) => {
-        if (!treeKids[k].length && opts.columns !== false) run.push(k);
+        if (stackable(k)) run.push(k);
         else {
           flush();
           units.push({ ids: [k], col: false });
@@ -188,7 +236,7 @@
       n.units.forEach((u) => {
         if (u.col) {
           u.indent = Math.max(...u.ids.map((k) => nodes[k].fs)) * 1.1;
-          u.w = u.indent + Math.max(...u.ids.map((k) => nodes[k].w));
+          u.w = u.indent + Math.max(...u.ids.map(boxW));
         } else {
           u.w = nodes[u.ids[0]].subW;
         }
@@ -197,6 +245,25 @@
       n.kidsW = n.units.reduce((s, u) => s + u.w, 0) + gap * (n.units.length - 1);
       n.gap = gap;
       n.subW = Math.max(n.w, n.kidsW);
+    }
+    // stack boxes in a column whose spine runs down at x = spine; returns the y below the last
+    function column(list, spine, left, yy, parent) {
+      const top = parent.y + parent.h;
+      list.forEach((k, i) => {
+        const c = nodes[k];
+        c.x = left + c.w / 2;
+        c.y = yy;
+        c.spineX = spine;
+        if (i === 0) list.spineTop = top + (yy - top) * 0.55;
+        c.spineTop = list.spineTop;
+        yy += c.h + c.fs * 0.7;
+        if (!isLeaf(k)) {
+          const ki = kidIndent(k);
+          const cl = c.x - c.w / 2;
+          yy = column(treeKids[k].slice(), cl + ki * 0.45, cl + ki, yy - c.fs * 0.2, c) + c.fs * 0.3;
+        }
+      });
+      return yy;
     }
     function place(id, left) {
       const n = nodes[id];
@@ -210,14 +277,7 @@
       n.units.forEach((u) => {
         if (u.col) {
           const spine = x + u.indent * 0.45;
-          let yy = nodes[u.ids[0]].y;
-          u.ids.forEach((k) => {
-            const c = nodes[k];
-            c.x = x + u.indent + c.w / 2;
-            c.y = yy;
-            c.spineX = spine;
-            yy += c.h + c.fs * 0.7;
-          });
+          column(u.ids.slice(), spine, x + u.indent, levelY[nodes[u.ids[0]].g], n);
           centers.push(spine);
         } else {
           place(u.ids[0], x);
@@ -251,6 +311,7 @@
         edges.push({ from: p.familyId, to: id, secondary: p.familyId !== primary[id], child: p.child, role: p.role });
       });
     });
+    Object.entries(persons).forEach(([pid, p]) => edges.push({ from: p.fid, to: pid, secondary: false, child: p.i }));
 
     const xs = Object.values(nodes);
     const bounds = {
@@ -304,8 +365,7 @@
         const my = (y1 + y2) / 2;
         d = `M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}`;
       } else if (b.spineX != null) {
-        const top = layout.levelY[b.g];
-        const my = top - (top - y1) * 0.45;
+        const my = b.spineTop;
         const cy = b.y + Math.min(b.h / 2, b.fs * 1.1);
         d = `M${x1},${y1} V${my} H${b.spineX} V${cy} H${b.x - b.w / 2}`;
       } else {
@@ -320,7 +380,7 @@
     // nodes
     const nodeEls = {};
     Object.values(layout.nodes).forEach((n) => {
-      const g = el("g", { class: "node", "data-id": n.id, transform: `translate(${n.x - n.w / 2},${n.y})` }, gNodes);
+      const g = el("g", { class: "node" + (n.person ? " person" : ""), "data-id": n.id, transform: `translate(${n.x - n.w / 2},${n.y})` }, gNodes);
       if (n.id === opts.currentId) g.classList.add("current");
       const r = n.fs * 0.35;
       const lineColor = (b) => BRANCH_COLORS[b] || "var(--br-other)";
@@ -329,7 +389,7 @@
       // branch color bar across the top of the card (Early ancestors, Van Gerpen, Walter, George).
       // A family joining two lines gets half of each color: husband's line on the left, wife's on
       // the right, meeting at a 45° angle.
-      const ah = Math.max(n.fs * 0.24, 3.5);
+      const ah = Math.max(n.fs * (n.person ? 0.14 : 0.24), n.person ? 2.5 : 3.5);
       if (lines.length < 2) {
         el("rect", { class: "accent", width: n.w, height: ah, rx: r * 0.4, style: `fill: ${lineColor(lines[0])}` }, g);
       } else {
@@ -342,28 +402,22 @@
         el("polygon", { class: "accent", points: `${top},0 ${n.w},0 ${n.w},${ah} ${bottom},${ah}`,
           style: `fill: ${lineColor(lines[1])}`, "clip-path": `url(#${clipId})` }, g);
       }
-      const t = el("text", { class: "title", x: n.w / 2, y: n.pad + n.fs * 0.82, "font-size": n.fs, "text-anchor": "middle" }, g);
+      const t = el("text", { class: "title" + (n.person && n.person.c.deceased ? " dec" : ""), x: n.w / 2, y: n.pad + n.fs * 0.82, "font-size": n.fs, "text-anchor": "middle" }, g);
       t.textContent = n.title;
       if (n.sub) {
         const s = el("text", { class: "sub", x: n.w / 2, y: n.pad + n.fs * 1.05 + n.subFs * 1.15, "font-size": n.subFs, "text-anchor": "middle" }, g);
         s.textContent = n.sub;
       }
-      // whole card header is the click target for the family page
-      const hit = el("rect", { class: "hit", width: n.w, height: n.kids.length ? n.kidsTop : n.h, fill: "transparent" }, g);
-      hit.addEventListener("click", (ev) => clickGuard(ev) && opts.onFamily && opts.onFamily(n.id));
+      // the whole card is the click target: a family opens its page, a person opens
+      // their parents' page at their line in the children table
+      const hit = el("rect", { class: "hit", width: n.w, height: n.h, fill: "transparent" }, g);
       const title = el("title", {}, hit);
-      title.textContent = `${n.title} — open family page`;
-      if (n.kids.length) {
-        el("line", { class: "divider", x1: n.pad, x2: n.w - n.pad, y1: n.kidsTop - n.pad * 0.3, y2: n.kidsTop - n.pad * 0.3, "stroke-width": Math.max(n.fs * 0.02, 0.6) }, g);
-        n.kids.forEach(({ c, i }, k) => {
-          const ky = n.kidsTop + k * n.kidFs * 1.32;
-          const kh = el("rect", { class: "kid-hit", x: n.pad * 0.4, y: ky, width: n.w - n.pad * 0.8, height: n.kidFs * 1.32, rx: n.kidFs * 0.2 }, g);
-          const kt = el("text", { class: "kid" + (c.deceased ? " dec" : ""), x: n.w / 2, y: ky + n.kidFs * 1.0, "font-size": n.kidFs, "text-anchor": "middle" }, g);
-          kt.textContent = n.kidLabel(c);
-          const tt = el("title", {}, kh);
-          tt.textContent = `${c.full} — child of ${n.title}`;
-          kh.addEventListener("click", (ev) => clickGuard(ev) && opts.onChild && opts.onChild(n.id, i));
-        });
+      if (n.person) {
+        hit.addEventListener("click", (ev) => clickGuard(ev) && opts.onChild && opts.onChild(n.person.fid, n.person.i));
+        title.textContent = `${n.title} — child of ${n.f.title}`;
+      } else {
+        hit.addEventListener("click", (ev) => clickGuard(ev) && opts.onFamily && opts.onFamily(n.id));
+        title.textContent = `${n.title} — open family page`;
       }
       nodeEls[n.id] = g;
     });
@@ -577,5 +631,5 @@
     };
   }
 
-  window.FamilyTree = { TreeView, buildLayout, BRANCH_COLORS, lifespan };
+  window.FamilyTree = { TreeView, buildLayout, BRANCH_COLORS, lifespan, personId };
 })();
