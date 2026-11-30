@@ -53,6 +53,10 @@ DOCX_PAGES = "drive-download-"   # folder of the original photos of the Word doc
 PUBLIC = APP_DIR / "public"
 MEDIA = PUBLIC / "media"
 DATA = PUBLIC / "data"
+# Every photo's number ("Photo 34"), kept from build to build so a number never
+# changes or gets reused. New photos get the next number. It also says where
+# each numbered photo comes from, for applying "tag … in photo 34" requests.
+PHOTO_NUMBERS = APP_DIR / "photo_numbers.json"
 
 FULL_SIZE = 2000
 THUMB_SIZE = 420
@@ -309,15 +313,19 @@ class MediaStore:
         h = hashlib.sha1(ident.encode()).hexdigest()[:8]
         return f"{stem}-{h}"
 
-    def add_bytes(self, ident: str, loader, caption: str = "", kind: str = "page", upright: bool = False) -> dict:
+    def add_bytes(self, ident: str, loader, caption: str = "", kind: str = "page", upright: bool = False,
+                  source: Path | None = None) -> dict:
         """loader() -> PIL.Image. ident uniquely identifies the source.
-        upright=True: the loader already returns the picture the right way up."""
+        upright=True: the loader already returns the picture the right way up.
+        source: the original file; when it is newer than the converted copy (a
+        photo was replaced under the same name) it is converted again."""
         if ident in self.done:
             return dict(self.done[ident], caption=caption or self.done[ident]["caption"])
         key = self._key(ident)
         full = MEDIA / "full" / f"{key}.jpg"
         thumb = MEDIA / "thumb" / f"{key}.jpg"
-        if self.force or not full.exists() or not thumb.exists():
+        stale = bool(source and full.exists() and source.stat().st_mtime > full.stat().st_mtime)
+        if self.force or stale or not full.exists() or not thumb.exists():
             im = loader()
             if not upright:
                 im = ImageOps.exif_transpose(im)
@@ -336,9 +344,11 @@ class MediaStore:
                 print(f"  converted {self.count} images…", flush=True)
         with Image.open(thumb) as t:
             tw, th = t.size
+        # "?v=" changes whenever the picture does, so browsers never show an old copy
+        v = hashlib.sha1(thumb.read_bytes()).hexdigest()[:8]
         rec = {
-            "src": f"media/full/{key}.jpg",
-            "thumb": f"media/thumb/{key}.jpg",
+            "src": f"media/full/{key}.jpg?v={v}",
+            "thumb": f"media/thumb/{key}.jpg?v={v}",
             "caption": caption,
             "kind": kind,
             "ratio": round(tw / th, 3),
@@ -349,7 +359,7 @@ class MediaStore:
 
     def add_file(self, path: Path, caption: str = "", kind: str = "page") -> dict:
         ident = str(path.relative_to(SOURCE_DIR))
-        return self.add_bytes(ident, lambda: Image.open(path), caption, kind)
+        return self.add_bytes(ident, lambda: Image.open(path), caption, kind, source=path)
 
     def add_pdf(self, path: Path, caption: str = "") -> dict:
         """A PDF document: copied as-is, with a picture of its first page as the thumbnail."""
@@ -559,18 +569,25 @@ def parse_updates(text: str) -> list[dict]:
     return out
 
 
-# A "PHOTOS" section gives captions to the family's photo files:
+# A "PHOTOS" section gives captions to the family's photo files, and can tag
+# the people in each one (an indented "People:" line, names separated by commas):
 #   PHOTOS
 #   - Photo 1 — Kyle, Mason and Kristal Harmon in Poznań, Poland (2026)
+#     People: Kyle Harmon, Kristal Harmon, Mason Harmon
+# A tagged photo is also shown on the pages of every family a tagged person
+# grew up in or started (see tag_people()).
 PHOTOS_HEAD = re.compile(r"^PHOTOS\b")
+PEOPLE_LINE = re.compile(r"^(?:People|Tagged|In (?:this )?photo)\s*:\s*(.*)$", re.I)
 
 
-def parse_photo_notes(text: str) -> dict[str, str]:
+def parse_photo_notes(text: str) -> dict[str, dict]:
     notes = {}
     for lines in section_entries(text, PHOTOS_HEAD):
-        m = re.match(r"^(Photo\s+\d+)\s*[—–:-]\s*(.+)$", " ".join(lines), re.I)
+        caption = [l for l in lines if not PEOPLE_LINE.match(l)]
+        people = [n.strip() for l in lines if (pm := PEOPLE_LINE.match(l)) for n in pm.group(1).split(",") if n.strip()]
+        m = re.match(r"^(Photo\s+\d+)\s*[—–:-]\s*(.+)$", " ".join(caption), re.I)
         if m:
-            notes[m.group(1).lower()] = m.group(2).strip()
+            notes[m.group(1).lower()] = {"note": m.group(2).strip(), "people": people}
     return notes
 
 
@@ -759,7 +776,7 @@ def build(force: bool) -> None:
             "updates": [],
             "documents": [],
         }
-        photo_notes: dict[str, str] = {}
+        photo_notes: dict[str, dict] = {}
         doc_notes: dict[str, str] = {}
         for _, text, _ in sheets:
             photo_notes.update(parse_photo_notes(text))
@@ -805,9 +822,12 @@ def build(force: bool) -> None:
                     continue
                 if img.suffix.lower() in (".jpg", ".jpeg", ".png"):
                     cap = img.stem.replace(f"{title} ", "").strip()
-                    note = photo_notes.get(cap.lower())
-                    caption = f"{title} — {cap}" + (f": {note}" if note else "")
-                    fam["photos"].append(media.add_file(img, caption=caption, kind="photo"))
+                    note = photo_notes.get(cap.lower()) or {}
+                    caption = f"{title} — {cap}" + (f": {note['note']}" if note.get("note") else "")
+                    rec = media.add_file(img, caption=caption, kind="photo")
+                    if note.get("people"):
+                        rec["tagNames"] = note["people"]    # resolved by place_photos()
+                    fam["photos"].append(rec)
                 elif img.suffix.lower() == ".heic":
                     fam["pages"].append(media.add_file(img, caption=f"Binder page {img.stem}", kind="page"))
         # a family kept in two folders may carry the same update in both sheets
@@ -977,6 +997,7 @@ def build(force: bool) -> None:
 
     # ---- photos: cut-outs from photo pages, and photos shared with related families
     place_photos(families, media)
+    number_photos(families)
     place_documents(families)
 
     # ---- sort key / years ---------------------------------------------------
@@ -1033,9 +1054,37 @@ def build(force: bool) -> None:
     print(f"Images: {len(media.done)} total, {media.count} converted this run")
 
 
-def person_families(families: dict[str, dict], ref: str) -> list[str]:
+def spouse_tag(fam: dict, role: str) -> dict | None:
+    """A tag for the husband or wife of a family: who they are and where to find them."""
+    p = fam[role]
+    if not p:
+        return None
+    link = next((x for x in fam["parents"] if x["role"] == role), None)
+    return {"name": p["name"], "family": fam["id"],
+            "parent": link["familyId"] if link else None, "child": link["child"] if link else None}
+
+
+def child_tag(families: dict[str, dict], parent: dict, idx: int) -> dict:
+    c = parent["children"][idx]
+    own = next((x for x in c.get("familyIds", []) if x in families), None)
+    return {"name": c.get("full") or c["name"], "family": own, "parent": parent["id"], "child": idx}
+
+
+def tag_families(tag: dict, families: dict[str, dict]) -> list[str]:
+    """The pages a tagged person's photos belong on: the family they grew up in
+    and every family they started."""
+    out = [tag["parent"]] if tag.get("parent") else []
+    if tag.get("parent") is not None and tag.get("child") is not None:
+        out += [x for x in families[tag["parent"]]["children"][tag["child"]].get("familyIds", []) if x in families]
+    if tag.get("family"):
+        out.append(tag["family"])
+    return list(dict.fromkeys(out))
+
+
+def person_families(families: dict[str, dict], ref: str, tags: list | None = None) -> list[str]:
     """Family pages a person (or couple) in a photo belongs on: the family they
-    grew up in and the family they started. See photo_crops.py for the forms."""
+    grew up in and the family they started. See photo_crops.py for the forms.
+    When `tags` is given, a tag for each person the ref names is added to it."""
     fid, _, rest = ref.partition(":")
     fam = families.get(fid)
     if not fam:
@@ -1049,8 +1098,12 @@ def person_families(families: dict[str, dict], ref: str) -> list[str]:
 
     if not kind:                                   # the couple
         out += grew_up_in("husband") + grew_up_in("wife")
+        if tags is not None:
+            tags += [t for t in (spouse_tag(fam, "husband"), spouse_tag(fam, "wife")) if t]
     elif kind in ("husband", "wife"):
         out += grew_up_in(kind)
+        if tags is not None and (t := spouse_tag(fam, kind)):
+            tags.append(t)
     elif kind in ("child", "grandchild", "greatgrandchild"):
         out = []
         depth = {"child": 1, "grandchild": 2, "greatgrandchild": 3}[kind]
@@ -1075,17 +1128,92 @@ def person_families(families: dict[str, dict], ref: str) -> list[str]:
                 print(f"  ! photo_crops: {name!r} matches {len(hits)} {kind}ren under {fid}; using all")
             for parent, c in hits:
                 out += [parent["id"]] + list(c.get("familyIds", []))
+                if tags is not None:
+                    tags.append(child_tag(families, parent, parent["children"].index(c)))
     else:
         print(f"  ! photo_crops: can't read {ref!r}")
     return list(dict.fromkeys(out))
 
 
+def everyone(families: dict[str, dict]) -> list[dict]:
+    """Every person in the tree once, as a tag plus the names they can be tagged
+    by (a wife also by her husband's surname, a married daughter by both)."""
+    people: dict[tuple, dict] = {}
+    for fam in families.values():
+        for i, c in enumerate(fam["children"]):
+            people[(fam["id"], i)] = {"tag": child_tag(families, fam, i), "names": [c.get("full") or c["name"]]}
+    for fam in families.values():
+        husband = fam["husband"]
+        for role in ("husband", "wife"):
+            t = spouse_tag(fam, role)
+            if not t:
+                continue
+            key = (t["parent"], t["child"]) if t["parent"] else (fam["id"], role)
+            person = people.setdefault(key, {"tag": t, "names": []})
+            names = [t["name"]] + [v for k, v in fam[role]["facts"] if k == "Married name"]
+            if role == "wife" and husband and name_tokens(husband["name"]):
+                toks = name_tokens(t["name"])
+                names.append(" ".join(toks[:-1] + [name_tokens(husband["name"])[-1]]))   # her married name
+            person["names"] += [n for n in names if n not in person["names"]]
+    return list(people.values())
+
+
+def name_matches(tag: str, name: str) -> bool:
+    """'Kyle Harmon' or 'Kyle D. Harmon' matches 'Kyle Dalaine Harmon'; a single
+    first name ('Mason') matches any first name."""
+    want, have = [norm(t) for t in name_tokens(tag)], [norm(t) for t in name_tokens(name)]
+    if not want or not have or not similar(want[0], have[0]):
+        return False
+    if len(want) == 1:
+        return True
+    if want[-1] != have[-1]:
+        return False
+    middles = have[1:-1]
+    return all(any(m.startswith(w) for m in middles) for w in want[1:-1])
+
+
+def tag_people(families: dict[str, dict], home: str, names: list[str], people: list[dict]) -> list[dict]:
+    """Turn the names tagged on a family's photo into people in the tree. When a
+    name fits more than one person, the ones in or next to the photo's own
+    family win (its couple, their children, the families they grew up in)."""
+    fam = families[home]
+    near = {home} | {p["familyId"] for p in fam["parents"]}
+    tags = []
+    for name in names:
+        hits = [p["tag"] for p in people if any(name_matches(name, n) for n in p["names"])]
+        close = [t for t in hits if near & set(tag_families(t, families))]
+        hits = close or ([] if len(name_tokens(name)) == 1 else hits)
+        if not hits:
+            print(f"  ! photo tags ({fam['title']}): nobody in the tree is called {name!r}")
+            continue
+        if len(hits) > 1:
+            print(f"  ! photo tags ({fam['title']}): {name!r} could be {len(hits)} people "
+                  f"({', '.join(h['name'] for h in hits)}); tagged all of them — add a middle name to choose")
+        tags += [dict(t, name=name) for t in hits]
+    return tags
+
+
+def unique_tags(tags: list[dict]) -> list[dict]:
+    return list({(t["family"], t["parent"], t["child"]): t for t in tags}.values())
+
+
 def place_photos(families: dict[str, dict], media: "MediaStore") -> None:
-    # every family's own photos also appear where the husband and wife grew up
+    # people tagged in a family's own photos (a "People:" line in its PHOTOS section)
+    people = everyone(families)
+    for fam in families.values():
+        for photo in fam["photos"]:
+            if photo.get("tagNames"):
+                photo["tags"] = unique_tags(tag_people(families, fam["id"], photo.pop("tagNames"), people))
+    # every family's own photos also appear where the husband and wife grew up,
+    # and on the pages of everyone tagged in them
     for fam in list(families.values()):
         for photo in [p for p in fam["photos"] if not p.get("from")]:
-            for target in person_families(families, fam["id"])[1:]:
-                families[target]["photos"].append(dict(photo, **{"from": fam["title"]}))
+            targets = person_families(families, fam["id"])[1:]
+            for t in photo.get("tags", []):
+                targets += tag_families(t, families)
+            for target in dict.fromkeys(targets):
+                if target != fam["id"]:
+                    families[target]["photos"].append(dict(photo, **{"from": fam["title"]}))
     # photos cut out of photo pages and binder pages
     for crop in CROPS:
         if not (SOURCE_DIR / crop["src"]).exists():
@@ -1102,9 +1230,20 @@ def place_photos(families: dict[str, dict], media: "MediaStore") -> None:
         rec["source"] = where
         if crop.get("subcaption"):
             rec["subcaption"] = crop["subcaption"]
-        targets = []
+        targets, tags = [], []
         for ref in crop.get("people", []):
-            targets += person_families(families, ref)
+            targets += person_families(families, ref, tags)
+        if crop.get("tagged"):                      # people tagged by name ("Kyle Harmon"), as on a family sheet
+            home = crop.get("home") or (targets[0] if targets else None)
+            if home in families:
+                named = tag_people(families, home, crop["tagged"], people)
+                tags += named
+                for t in named:
+                    targets += tag_families(t, families)
+            else:
+                print(f"  ! photo_crops: give {crop['caption']!r} a home family to tag people by name")
+        if tags:
+            rec["tags"] = unique_tags(tags)
         if not targets and crop.get("home"):
             targets = [crop["home"]]
         for fid in dict.fromkeys(targets):
@@ -1119,6 +1258,31 @@ def place_photos(families: dict[str, dict], media: "MediaStore") -> None:
             seen.add(p["src"])
             (shared if p.get("from") else cuts if p.get("source") else own).append(p)
         fam["photos"] = own + cuts + shared
+
+
+def number_photos(families: dict[str, dict]) -> None:
+    """Give every photo its permanent number (see PHOTO_NUMBERS)."""
+    known = json.loads(PHOTO_NUMBERS.read_text(encoding="utf-8")) if PHOTO_NUMBERS.exists() else []
+    by_source = {e["source"]: e for e in known}
+    nxt = max((e["no"] for e in known), default=0) + 1
+    described = set()
+    for fam in families.values():
+        for photo in fam["photos"]:
+            e = by_source.get(photo["original"])
+            if not e:
+                e = by_source[photo["original"]] = {"no": nxt, "source": photo["original"]}
+                nxt += 1
+            if not photo.get("from") and photo["original"] not in described:   # where it lives, for the lookup
+                described.add(photo["original"])
+                if photo["original"].startswith("crop:"):
+                    e["source"] = photo["original"]
+                    e["where"] = f"photo_crops.py — cut from {photo.get('source', 'a page')}"
+                e["family"] = fam["title"]
+                e["caption"] = photo["caption"]
+                e["tags"] = [t["name"] for t in photo.get("tags", [])]
+            photo["no"] = e["no"]
+    entries = sorted(by_source.values(), key=lambda e: e["no"])
+    PHOTO_NUMBERS.write_text(json.dumps(entries, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
 def family_lines(families: dict[str, dict], fam: dict) -> list[str]:

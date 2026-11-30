@@ -39,9 +39,13 @@ works too, with no server needed, because the data is also written as `data/fami
 
 - **Tree**: every family from the binder, oldest at the top in the largest type, with
   names getting smaller each generation. Scroll or pinch to zoom, drag to pan, or use the
-  + / − / ⤢ / ⌂ buttons. Click a family to open its page. Click a child's name (children
-  who never had a family sheet are listed inside their parents' card) to jump to that
-  child on their parents' page. A dashed line marks the second parent's line where two
+  + / − / ⤢ / ⌂ buttons. Click a family to open its page. Every child has a box of their
+  own under their parents, in the order of the family sheet: a family box if they have a
+  family page (with their spouse in it), otherwise a smaller person box. Click a person box
+  to jump to that child on their parents' page. On the big tree, small branches (a family
+  with at most two generations below it) hang under their family as an indented column so
+  the tree doesn't get too wide; the tree on a family page always spreads out (`compact` in
+  `public/js/app.js` and `public/js/tree.js`). A dashed line marks the second parent's line where two
   lineages join (Walter McIntyre + Florence Nieuwenhuis, George McIntyre + Nellie
   Nieuwenhuis, Colonel Leroy McIntyre + Grace Worth).
 - **Family pages**: a tree with that family at the top and all their descendants, the
@@ -147,7 +151,35 @@ UPDATES (newest first)
   Added: Kyle & Kristal Harmon family — Kyle's own family page
 ```
 
-`PHOTOS` gives the photo files captions.
+`PHOTOS` gives the photo files captions. To **tag the people in a photo**, add an indented
+`People:` line under it with their names, separated by commas:
+
+```
+PHOTOS
+- Photo 1 — Leland & Leasa Harmon with Kenneth, Kyle, Caleb and Britta
+  People: Leland Dewey Harmon, Leasa Kay Harmon, Kenneth Lee Harmon, Kyle Dalaine Harmon
+```
+
+A tagged photo is also shown on the page of every family a tagged person grew up in or
+started, under the photo it says "In this photo:" with a link to each person, and in the
+Children table each child shows the photos they are tagged in. Names are matched to people
+in the tree: first and last name are enough (a wife can be named by her maiden or married
+surname), and a middle name or initial picks between two people with the same name. People
+in or next to the photo's own family are preferred. The build prints a `! photo tags` line
+for any name it can't place. The Add Update form has a "Tag the people in it" box for each
+photo, which goes into the email as the same `People:` line. Photos cut out of pages
+(`photo_crops.py`) are tagged from their `people` entries, and by name with `tagged`.
+
+**Photo numbers:** every photo has a small permanent number under it ("Photo 34"), so people
+can ask for a tag with "Tag Kyle Harmon in Photo 34" (the Add Update form has a "Tag people in
+photos already on the site" part for this). The numbers are kept in `photo_numbers.json`,
+which also says where each photo comes from (its file, or the page it was cut from in
+`photo_crops.py`) and who is tagged in it. A number never changes or gets reused; new photos
+get the next one. Commit `photo_numbers.json` with the site so the numbers stay the same.
+
+**Replacing a photo:** save the new picture under the same file name and rebuild. The build
+converts it again, and every photo's web address carries a version code, so browsers show the
+new picture straight away.
 
 **Documents** (marriage certificates, affidavits, articles, letters): put the file in the
 family's folder named `<Family> Document 1.jpg` (also `.png`, `.heic` or `.pdf`), or put any

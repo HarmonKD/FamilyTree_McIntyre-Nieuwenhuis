@@ -19,7 +19,11 @@ Each entry:
                "family-id:greatgrandchild:Name B., …" (a surname or its first letters narrows it)
              A person is shown both in the family they grew up in and in the
              family they started.
-    home     family to show it on when nobody in it is in the tree
+    tagged   optional: more people in it, by name, the same way as a "People:"
+             line on a family sheet (e.g. ["Kyle Harmon", "Mason Harmon"]); the
+             photo is shown on their family pages too
+    home     family to show it on when nobody in it is in the tree (also where
+             names in "tagged" are looked for first)
 """
 
 DOCX = "drive-download-20261124T004702Z-1-001"
