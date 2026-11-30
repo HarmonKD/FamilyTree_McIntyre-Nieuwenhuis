@@ -195,13 +195,10 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 .tree-svg .node .accent { stroke: none; }
 .tree-svg .node .title { font-family: var(--serif); font-weight: 700; fill: var(--ink); }
 .tree-svg .node .sub { font-family: var(--sans); fill: var(--muted); }
-.tree-svg .node .kid { font-family: var(--serif); fill: var(--ink-2); }
-.tree-svg .node .kid.dec { fill: var(--muted); font-style: italic; }
-.tree-svg .node .divider { stroke: var(--line); }
+.tree-svg .node.person .title { font-weight: 600; fill: var(--ink-2); }   /* a child without a family of their own */
+.tree-svg .node.person .title.dec { fill: var(--muted); font-style: italic; }
 .tree-svg .node .hit { cursor: pointer; }
 .tree-svg .node .hit:hover ~ .card, .tree-svg .node:hover .card { stroke: var(--accent); }
-.tree-svg .node .kid-hit { cursor: pointer; fill: transparent; }
-.tree-svg .node .kid-hit:hover { fill: var(--accent-soft); }
 .tree-svg .node.current .card { stroke: var(--accent-2); }
 .tree-svg .node.hl .card { stroke: var(--hl); animation: pulse 1.2s ease-in-out 4; }
 .tree-svg .edge { fill: none; stroke: var(--edge); }
@@ -316,6 +313,16 @@ details.block > summary:focus-visible { outline: 2px solid var(--accent); outlin
 .story .src.note { font-style: italic; }
 .record-pages { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 16px 14px; }
 .record-pages img { height: 150px; border: 1px solid var(--line); border-radius: 6px; cursor: zoom-in; background: var(--paper-2); }
+.gallery figcaption .photo-no { display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 4px; font-family: var(--sans);
+  font-size: 10px; line-height: 16px; letter-spacing: .02em; color: var(--muted); border: 1px solid var(--line); vertical-align: 1px; }
+.photo-tag-hint { margin: 14px 0 0; font-size: 13px; }
+.gallery figcaption .photo-tags { display: block; margin-top: 3px; font-size: 12px; color: var(--ink-2); }
+.gallery figcaption .photo-tags a { color: var(--accent); }
+.gallery figcaption .tag-more { display: inline; }
+.gallery figcaption .tag-more summary { display: inline; cursor: pointer; color: var(--accent); }
+.kid-photos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.kid-photos img { height: 44px; width: auto; border-radius: 6px; cursor: zoom-in; border: 1px solid var(--line); }
+.kid-photos .hint { margin: 0; font-size: 12px; }
 .gallery figcaption .photo-note { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); }
 h3.photo-group { font-family: var(--serif); font-size: 19px; margin: 22px 0 10px; color: var(--ink-2); }
 h3.photo-group small { font-family: var(--sans); font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 6px; }

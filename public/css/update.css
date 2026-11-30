@@ -155,3 +155,8 @@ details.step-section { scroll-margin-top: calc(var(--topbar-h) + 12px); }
 .done-actions .btn { min-width: 210px; font-size: 17px; padding: 13px 26px; }
 #copy-status { min-height: 1.4em; margin: 2px 0 10px; color: var(--accent); font-weight: 600; }
 @media (max-width: 760px) { .done-actions .btn { width: 100%; } }
+
+/* tagging people in photos already on the site */
+.sub-head { margin: 22px 0 6px; font-size: 16px; }
+.photo-no-sample { display: inline-block; padding: 0 5px; border-radius: 4px; border: 1px solid var(--line); font-size: 11px; line-height: 16px; color: var(--muted); }
+.tag-row .remove { margin-top: 6px; }
